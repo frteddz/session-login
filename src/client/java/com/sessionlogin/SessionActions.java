@@ -16,15 +16,22 @@ public final class SessionActions {
     private SessionActions() {
     }
 
-    public static void lookup(String token, Consumer<MojangProfile> success, Consumer<String> failure) {
+    public static void resolve(String pastedToken, Consumer<SavedAccount> success, Consumer<String> failure) {
         Thread thread = new Thread(() -> {
             try {
+                String token = MsaAuth.isMicrosoftToken(pastedToken) ? MsaAuth.exchange(pastedToken) : pastedToken;
                 MojangProfile profile = MojangAuth.profile(token);
-                Minecraft.getInstance().execute(() -> success.accept(profile));
+                String uuid = MojangAuth.dashedId(profile.id);
+                UUID.fromString(uuid);
+                long expiry = TokenInfo.expiry(token);
+                SavedAccount account = new SavedAccount(profile.name, uuid, token, expiry);
+                Minecraft.getInstance().execute(() -> success.accept(account));
+            } catch (MsaAuth.MsaException e) {
+                Minecraft.getInstance().execute(() -> failure.accept(e.getMessage()));
             } catch (Exception e) {
                 Minecraft.getInstance().execute(() -> failure.accept(LOOKUP_FAILED));
             }
-        }, "session-login-lookup");
+        }, "session-login-resolve");
         thread.setDaemon(true);
         thread.start();
     }

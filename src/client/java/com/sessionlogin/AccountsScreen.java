@@ -9,7 +9,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
-import java.util.UUID;
 
 public final class AccountsScreen extends Screen {
     private static final int ROW_HEIGHT = 30;
@@ -108,7 +107,7 @@ public final class AccountsScreen extends Screen {
             graphics.drawString(font, "token " + account.maskedToken(), right - 250, y + 1, 0x707070);
         }
 
-        graphics.drawString(font, "Paste a Minecraft access token", left, height - 72, 0xAAAAAA);
+        graphics.drawString(font, "Paste a Minecraft or Microsoft token", left, height - 72, 0xAAAAAA);
     }
 
     private void addToken() {
@@ -122,18 +121,11 @@ public final class AccountsScreen extends Screen {
             return;
         }
         say("Looking up the account...", true);
-        SessionActions.lookup(token, profile -> {
-            String id = MojangAuth.dashedId(profile.id);
-            try {
-                UUID.fromString(id);
-            } catch (RuntimeException e) {
-                say("The profile endpoint returned a bad UUID.", false);
-                return;
-            }
-            accounts.add(new SavedAccount(profile.name, id, token, TokenInfo.expiry(token)));
+        SessionActions.resolve(token, account -> {
+            accounts.add(account);
             AccountStore.save(accounts);
             tokenField.setValue("");
-            say("Added " + profile.name, true);
+            say("Added " + account.name, true);
             page = Math.max(0, (accounts.size() - 1) / rowCount());
             rebuildWidgets();
         }, error -> say(error, false));
