@@ -4,8 +4,10 @@ public final class SavedAccount {
     public String name;
     public String uuid;
     public String token;
-    public String refresh; // Microsoft refresh token
+    public String refresh;
     public long expiry;
+    public int used;
+    public long lastUsed;
     public transient boolean remoteValid = true;
 
     public SavedAccount() {
@@ -42,9 +44,9 @@ public final class SavedAccount {
     }
 
     public String maskedRefresh() {
-        if (refresh == null || refresh.length() <= 8) {
+        if (refresh == null || refresh.length() <= 4) {
             return "****";
         }
-        return refresh.substring(0, 8) + "...";
+        return "..." + refresh.substring(refresh.length() - 4);
     }
 }

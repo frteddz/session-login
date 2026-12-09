@@ -14,7 +14,7 @@ A client side Fabric mod for Minecraft 1.21.11. It saves access tokens locally a
 
 - Save an account by pasting a Minecraft access token or a Microsoft token.
 - Optionally save a Microsoft refresh token and use the Refresh or Refresh All buttons to get new access tokens.
-- See the current account, saved accounts, token expiry date, and a countdown for every token.
+- Browse and search accounts in a compact list with a detail panel showing expiry, countdown, masked tokens, and local use stats.
 - Expired or rejected tokens are greyed out and cannot be used to log in.
 - Open the accounts screen from the main menu, multiplayer, and singleplayer screens.
 
