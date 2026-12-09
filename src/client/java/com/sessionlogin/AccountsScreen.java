@@ -16,6 +16,7 @@ public final class AccountsScreen extends Screen {
     private final Screen back;
     private List<SavedAccount> accounts;
     private EditBox tokenField;
+    private EditBox refreshField;
     private String message = "";
     private boolean messageGood;
     private int page;
@@ -31,18 +32,26 @@ public final class AccountsScreen extends Screen {
         int left = contentLeft();
         int right = contentRight();
 
-        tokenField = new EditBox(font, left, height - 58, right - left - 90, 20, Component.literal("Access token"));
+        tokenField = new EditBox(font, left, height - 78, right - left - 90, 20, Component.literal("Access token"));
         tokenField.setMaxLength(2048);
         addRenderableWidget(tokenField);
-        addRenderableWidget(Button.builder(Component.literal("Add token"), button -> addToken())
-                .bounds(right - 84, height - 58, 84, 20)
+
+        refreshField = new EditBox(font, left, height - 54, right - left - 90, 20, Component.literal("Refresh token (optional)"));
+        refreshField.setMaxLength(2048);
+        addRenderableWidget(refreshField);
+
+        addRenderableWidget(Button.builder(Component.literal("Add"), button -> addToken())
+                .bounds(right - 84, height - 54, 84, 20)
                 .build());
 
         addRenderableWidget(Button.builder(Component.literal("Done"), button -> minecraft.setScreen(back))
                 .bounds(left, height - 30, 60, 20)
                 .build());
         addRenderableWidget(Button.builder(Component.literal("Recheck"), button -> recheck())
-                .bounds(right - 80, height - 30, 80, 20)
+                .bounds(left + 70, height - 30, 80, 20)
+                .build());
+        addRenderableWidget(Button.builder(Component.literal("Refresh All"), button -> refreshAllTokens())
+                .bounds(right - 100, height - 30, 100, 20)
                 .build());
 
         int rows = rowCount();
@@ -60,15 +69,20 @@ public final class AccountsScreen extends Screen {
                 if (!error.isEmpty()) {
                     say(error, false);
                 }
-            }).bounds(right - 160, y, 72, 20).build();
+            }).bounds(right - 210, y, 72, 20).build();
             login.active = !blocked;
             addRenderableWidget(login);
+            if (account.hasRefresh()) {
+                addRenderableWidget(Button.builder(Component.literal("Refresh"), button -> {
+                    refreshAccount(account);
+                }).bounds(right - 134, y, 72, 20).build());
+            }
             addRenderableWidget(Button.builder(Component.literal("Remove"), button -> {
                 accounts.remove(account);
                 AccountStore.save(accounts);
                 say("Removed " + account.name, true);
                 rebuildWidgets();
-            }).bounds(right - 82, y, 76, 20).build());
+            }).bounds(right - 56, y, 56, 20).build());
         }
 
         if (pages > 1) {
@@ -105,6 +119,9 @@ public final class AccountsScreen extends Screen {
             graphics.drawString(font, TokenInfo.date(account.expiry) + "  " + TokenInfo.remaining(account.expiry),
                     left + 4, y + 11, blocked ? 0x606060 : 0xAAAAAA);
             graphics.drawString(font, "token " + account.maskedToken(), right - 250, y + 1, 0x707070);
+            if (account.hasRefresh()) {
+                graphics.drawString(font, "refresh " + account.maskedRefresh(), right - 250, y + 11, 0x55AA55);
+            }
         }
 
         graphics.drawString(font, "Paste a Minecraft or Microsoft token", left, height - 72, 0xAAAAAA);
@@ -112,6 +129,7 @@ public final class AccountsScreen extends Screen {
 
     private void addToken() {
         final String token = tokenField.getValue().trim();
+        final String refresh = refreshField.getValue().trim();
         if (token.isEmpty()) {
             say("Paste an access token first.", false);
             return;
@@ -122,13 +140,51 @@ public final class AccountsScreen extends Screen {
         }
         say("Looking up the account...", true);
         SessionActions.resolve(token, account -> {
+            // Update with refresh token if provided
+            if (!refresh.isEmpty()) {
+                account.refresh = refresh;
+            }
             accounts.add(account);
             AccountStore.save(accounts);
             tokenField.setValue("");
-            say("Added " + account.name, true);
+            refreshField.setValue("");
+            say("Added " + account.name + (account.hasRefresh() ? " with refresh token" : ""), true);
             page = Math.max(0, (accounts.size() - 1) / rowCount());
             rebuildWidgets();
         }, error -> say(error, false));
+    }
+
+    private void refreshAccount(SavedAccount account) {
+        if (!account.hasRefresh()) {
+            say(account.name + " has no refresh token", false);
+            return;
+        }
+        say("Refreshing " + account.name + "...", true);
+        SessionActions.refreshToken(account, refreshed -> {
+            accounts.remove(account);
+            accounts.add(refreshed);
+            AccountStore.save(accounts);
+            say("Refreshed " + refreshed.name, true);
+            rebuildWidgets();
+        }, error -> say("Failed: " + error, false));
+    }
+
+    private void refreshAllTokens() {
+        int count = 0;
+        for (SavedAccount account : accounts) {
+            if (account.hasRefresh()) {
+                count++;
+            }
+        }
+        if (count == 0) {
+            say("No accounts with refresh tokens", false);
+            return;
+        }
+        say("Refreshing " + count + " accounts...", true);
+        SessionActions.refreshAll(accounts, refreshedCount -> {
+            say("Refreshed " + refreshedCount + " accounts", true);
+            rebuildWidgets();
+        }, error -> say("Failed: " + error, false));
     }
 
     private void recheck() {

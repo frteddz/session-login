@@ -77,4 +77,48 @@ public final class SessionActions {
         thread.setDaemon(true);
         thread.start();
     }
+
+    public static void refreshToken(SavedAccount account, Consumer<SavedAccount> success, Consumer<String> failure) {
+        Thread thread = new Thread(() -> {
+            try {
+                String newToken = MsaAuth.exchange(account.token, account.refresh);
+                MojangProfile profile = MojangAuth.profile(newToken);
+                String uuid = MojangAuth.dashedId(profile.id);
+                long expiry = TokenInfo.expiry(newToken);
+                SavedAccount refreshed = new SavedAccount(profile.name, uuid, newToken, account.refresh, expiry);
+                refreshed.remoteValid = true;
+                Minecraft.getInstance().execute(() -> success.accept(refreshed));
+            } catch (Exception e) {
+                Minecraft.getInstance().execute(() -> failure.accept(e.getMessage()));
+            }
+        }, "session-login-refresh");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    public static void refreshAll(List<SavedAccount> accounts, Consumer<Integer> done, Consumer<String> failure) {
+        Thread thread = new Thread(() -> {
+            int refreshed = 0;
+            for (SavedAccount account : accounts) {
+                if (!account.hasRefresh()) continue;
+                try {
+                    String newToken = MsaAuth.exchange(account.token, account.refresh);
+                    MojangProfile profile = MojangAuth.profile(newToken);
+                    account.token = newToken;
+                    account.name = profile.name;
+                    account.uuid = MojangAuth.dashedId(profile.id);
+                    account.expiry = TokenInfo.expiry(newToken);
+                    account.remoteValid = true;
+                    refreshed++;
+                } catch (Exception e) {
+                    // Skip failed refreshes
+                }
+            }
+            AccountStore.save(accounts);
+            final int count = refreshed;
+            Minecraft.getInstance().execute(() -> done.accept(count));
+        }, "session-login-refresh-all");
+        thread.setDaemon(true);
+        thread.start();
+    }
 }
