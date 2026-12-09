@@ -9,7 +9,6 @@
 
 A client side Fabric mod for Minecraft 1.21.11. It saves access tokens locally and lets you switch accounts from the main menu, the multiplayer screen, and the singleplayer screen.
 
-The project was built with AI assistance. It is released under CC0 1.0, so you can copy, change, or ship the code without asking.
 
 ## Features
 
@@ -44,6 +43,10 @@ Use Java 25 to run Gradle. The mod itself compiles for Java 21.
 ```
 
 The jar is written to `build/libs`.
+
+## Disclaimer
+
+YES this project is **assisted** with AI stop asking.
 
 ## License
 
