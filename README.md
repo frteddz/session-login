@@ -1,35 +1,52 @@
 # Session Login
 
-A client side Fabric mod for Minecraft 1.21.11. It saves access tokens in a local JSON file and lets me switch accounts from the main menu, the multiplayer screen, and the singleplayer screen.
+[![Release](https://img.shields.io/github/v/release/frteddz/session-login)](https://github.com/frteddz/session-login/releases)
+[![Downloads](https://img.shields.io/github/downloads/frteddz/session-login/total)](https://github.com/frteddz/session-login/releases)
+![Minecraft](https://img.shields.io/badge/Minecraft-1.21.11-green)
+![Java](https://img.shields.io/badge/Java-21-orange)
+![Mod loader](https://img.shields.io/badge/Mod%20loader-Fabric-orange)
+![License](https://img.shields.io/badge/license-CC0--1.0-blue)
 
-I made this with an AI assistant. It wrote most of the code, I told it what to build and checked the result. Figuring out that Minecraft renamed `Session` to `User` was the fun part.
+A client side Fabric mod for Minecraft 1.21.11. It saves access tokens locally and lets you switch accounts from the main menu, the multiplayer screen, and the singleplayer screen.
+
+The project was built with AI assistance. It is released under CC0 1.0, so you can copy, change, or ship the code without asking.
+
+## Features
+
+- Save an account by pasting a Minecraft access token or a Microsoft token.
+- Optionally save a Microsoft refresh token and use the Refresh or Refresh All buttons to get new access tokens.
+- See the current account, saved accounts, token expiry date, and a countdown for every token.
+- Expired or rejected tokens are greyed out and cannot be used to log in.
+- Open the accounts screen from the main menu, multiplayer, and singleplayer screens.
 
 ## How it works
 
-Add an account by pasting a Minecraft access token or a Microsoft account token into the accounts screen. Optionally paste a Microsoft refresh token to enable automatic token refresh. A Microsoft token is exchanged through the official Xbox Live and Minecraft services endpoints into a Minecraft access token. The mod then asks the official Mojang profile endpoint for the name and UUID, reads the expiry from the JWT itself, and saves the Minecraft token (and refresh token if provided) under `.minecraft/config/sessionlogin/accounts.json`.
+A Microsoft token is exchanged through the official Xbox Live and Minecraft services endpoints into a Minecraft access token. The mod then asks the official Mojang profile endpoint for the name and UUID, reads the expiry from the JWT, and saves the result in `.minecraft/config/sessionlogin/accounts.json`.
 
-Clicking an account swaps the active session and returns to the screen I came from. Expired or rejected tokens are greyed out and clicking them shows a message instead of doing anything dramatic. The Recheck button asks the same Mojang endpoint whether each saved token still works.
+Clicking an account swaps the current session to that account and returns to the screen you came from. Recheck asks Mojang whether each saved token still works. Refresh and Refresh All exchange a stored Microsoft refresh token for a fresh access token, so you can get a new token without pasting one again.
 
-Tokens are stored as plain text in that config file, so treat the file like a password. The mod only sends tokens to `https://login.live.com`, `https://user.auth.xboxlive.com`, `https://xsts.auth.xboxlive.com`, and `https://api.minecraftservices.com`. There is no telemetry, analytics, or webhook code. Apart from the add and recheck steps, everything works offline.
+## Security
 
-## Token Refresh
+Tokens are stored as plain text in the config file, so treat that file like a password. The mod only sends tokens to `https://login.live.com`, `https://user.auth.xboxlive.com`, `https://xsts.auth.xboxlive.com`, and `https://api.minecraftservices.com`. There is no telemetry, analytics, or webhook code. Everything except adding, rechecking, and refreshing works offline. Full tokens are never printed or logged, and the interface only shows the last few characters.
 
-If you add a Microsoft refresh token (the `M.C526_SN1...` token from Prism Launcher's `accounts.json`), you can:
-- Click **Refresh** on an individual account to get a new access token
-- Click **Refresh All** to refresh all accounts with refresh tokens
+Refresh depends on having a valid refresh token from your own Microsoft login. A bad or expired token is rejected by Microsoft, and the mod shows a message instead of changing the session.
 
-This means you only need to add your accounts once with their refresh tokens, and the mod will keep them valid automatically.
+## Install
+
+Install Fabric Loader and Fabric API for Minecraft 1.21.11, then place the mod jar in the `mods` folder. Java 21 or newer is required at runtime.
 
 ## Building
 
-Use Java 25 to run Gradle, which compiles the mod for Java 21.
+Use Java 25 to run Gradle. The mod itself compiles for Java 21.
 
 ```
 ./gradlew build
 ```
 
-The jar lands in `build/libs`. Drop it into the mods folder next to Fabric API.
+The jar is written to `build/libs`.
 
 ## License
 
-CC0 1.0. Do whatever you want with the code, no strings attached.
+CC0 1.0. No restrictions.
+
+Not affiliated with or approved by Mojang or Microsoft.
