@@ -51,7 +51,8 @@ public final class AddAccountScreen extends Screen {
         graphics.drawCenteredString(font, title, width / 2, 12, 0xFFFFFF);
         graphics.drawCenteredString(font, hint(), width / 2, height / 2 - 34, 0xAAAAAA);
         if (!message.isEmpty()) {
-            graphics.drawCenteredString(font, message, width / 2, height / 2 + 70, 0xFF6666);
+            graphics.fill(width / 2 - 170, height / 2 + 64, width / 2 + 170, height / 2 + 82, 0xD0000000);
+            graphics.drawCenteredString(font, message, width / 2, height / 2 + 68, 0xFF8888);
         }
     }
 

@@ -87,7 +87,8 @@ public final class AccountsScreen extends Screen {
         super.render(graphics, mouseX, mouseY, delta);
         graphics.drawCenteredString(font, title, width / 2, 1, 0xFFFFFF);
         if (!message.isEmpty()) {
-            graphics.drawString(font, message, width / 2 - 75, 33, 0xFF6666);
+            graphics.fill(width / 2 - 150, 29, width / 2 + 150, 45, 0xD0000000);
+            graphics.drawCenteredString(font, message, width / 2, 33, 0xFF8888);
         }
         drawDetails(graphics, selectedAccount());
         updateSelected();
