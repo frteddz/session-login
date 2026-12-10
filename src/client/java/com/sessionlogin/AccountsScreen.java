@@ -1,32 +1,33 @@
 package com.sessionlogin;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.User;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.ObjectSelectionList;
+import net.minecraft.client.gui.components.PlayerSkinWidget;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.PlayerSkin;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 
 public final class AccountsScreen extends Screen {
+    private static final UUID NIL_UUID = new UUID(0L, 0L);
+
     private final Screen back;
     private List<SavedAccount> accounts;
-    private EditBox searchField;
-    private EditBox tokenField;
-    private EditBox refreshField;
+    private EditBox search;
     private AccountList list;
+    private PlayerSkinWidget skin;
     private Button loginButton;
-    private Button recheckButton;
     private Button refreshButton;
     private Button deleteButton;
     private String message = "";
-    private boolean messageGood;
-    private boolean showAdd;
 
     public AccountsScreen(Screen back) {
         super(Component.literal("Select an account"));
@@ -36,116 +37,100 @@ public final class AccountsScreen extends Screen {
 
     @Override
     protected void init() {
-        int left = contentLeft();
-        int right = contentRight();
-        int contentWidth = right - left;
-        int bottom = listBottom();
+        search = new EditBox(font, width / 2 - 75, 11, 150, 20, Component.literal("Search"));
+        search.setHint(Component.literal("Search accounts"));
+        search.setResponder(value -> rebuildList());
+        addRenderableWidget(search);
 
-        searchField = new EditBox(font, width / 2 - 130, 16, 260, 20, Component.literal("Search"));
-        searchField.setHint(Component.literal("Search accounts"));
-        searchField.setResponder(value -> rebuildList());
-        addRenderableWidget(searchField);
-
-        list = new AccountList(minecraft, contentWidth, Math.max(40, bottom - 42), 42, bottom);
-        list.setX(left);
-        addRenderableWidget(list);
-        rebuildList();
-
-        if (showAdd) {
-            int fieldTop = height - 142;
-            tokenField = new EditBox(font, left, fieldTop, contentWidth - 96, 20, Component.literal("Token"));
-            tokenField.setHint(Component.literal("Minecraft access token or Microsoft token"));
-            tokenField.setMaxLength(2048);
-            addRenderableWidget(tokenField);
-
-            refreshField = new EditBox(font, left, fieldTop + 26, contentWidth - 96, 20, Component.literal("Refresh token"));
-            refreshField.setHint(Component.literal("Microsoft refresh token, optional"));
-            refreshField.setMaxLength(2048);
-            addRenderableWidget(refreshField);
-
-            addRenderableWidget(Button.builder(Component.literal("Add account"), button -> addToken())
-                    .bounds(right - 90, fieldTop, 90, 46)
-                    .build());
+        if (skin == null) {
+            skin = new PlayerSkinWidget(85, 120, minecraft.getEntityModels(), this::currentSkin);
         }
+        skin.setX(5);
+        skin.setY(height / 2 - 60);
+        addRenderableWidget(skin);
 
-        int buttonWidth = Math.max(60, contentWidth / 3 - 6);
-        int rowOne = height - 86;
-        int rowTwo = height - 58;
+        int leftColumn = width / 2 - 154;
+        int middleColumn = width / 2 - 50;
+        int rightColumn = width / 2 + 54;
+        int topRow = height - 48;
+        int bottomRow = height - 24;
 
         loginButton = addRenderableWidget(Button.builder(Component.literal("Login"), button -> loginSelected())
-                .bounds(left, rowOne, buttonWidth, 20)
+                .bounds(leftColumn, topRow, 100, 20)
                 .build());
-        recheckButton = addRenderableWidget(Button.builder(Component.literal("Recheck"), button -> recheck())
-                .bounds(left + buttonWidth + 6, rowOne, buttonWidth, 20)
+        addRenderableWidget(Button.builder(Component.literal("Recheck"), button -> recheck())
+                .bounds(middleColumn, topRow, 100, 20)
                 .build());
-        addRenderableWidget(Button.builder(Component.literal(showAdd ? "Close add" : "Add account"), button -> {
-            showAdd = !showAdd;
-            rebuildWidgets();
-        }).bounds(right - buttonWidth, rowOne, buttonWidth, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Add account"), button -> minecraft.setScreen(new AddAccountScreen(this)))
+                .bounds(rightColumn, topRow, 100, 20)
+                .build());
 
         refreshButton = addRenderableWidget(Button.builder(Component.literal("Refresh"), button -> refreshSelected())
-                .bounds(left, rowTwo, buttonWidth, 20)
+                .bounds(leftColumn, bottomRow, 100, 20)
                 .build());
         deleteButton = addRenderableWidget(Button.builder(Component.literal("Delete"), button -> deleteSelected())
-                .bounds(left + buttonWidth + 6, rowTwo, buttonWidth, 20)
+                .bounds(middleColumn, bottomRow, 100, 20)
                 .build());
         addRenderableWidget(Button.builder(Component.literal("Done"), button -> minecraft.setScreen(back))
-                .bounds(right - buttonWidth, rowTwo, buttonWidth, 20)
+                .bounds(rightColumn, bottomRow, 100, 20)
                 .build());
+
+        list = new AccountList(minecraft, width, Math.max(40, height - 86), 34);
+        list.setX(0);
+        addRenderableWidget(list);
+        rebuildList();
+        updateSelected();
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         super.render(graphics, mouseX, mouseY, delta);
-        int left = contentLeft();
-        int right = contentRight();
-        SavedAccount selected = selectedAccount();
-
-        graphics.drawCenteredString(font, "Select an account", width / 2, 4, 0xFFFFFF);
+        graphics.drawCenteredString(font, title, width / 2, 1, 0xFFFFFF);
         if (!message.isEmpty()) {
-            graphics.drawString(font, message, left, 36, messageGood ? 0x55FF55 : 0xFF6666);
+            graphics.drawString(font, message, width / 2 - 75, 33, 0xFF6666);
         }
-
-        drawSkinPlaceholder(graphics, left + 10, 48);
-        drawDetails(graphics, selected, right - 168, 48);
-
-        boolean blocked = selected != null && (selected.expired() || !selected.remoteValid);
-        loginButton.active = selected != null && !blocked;
-        recheckButton.active = !accounts.isEmpty();
-        refreshButton.active = selected != null && selected.hasRefresh();
-        deleteButton.active = selected != null;
+        drawDetails(graphics, selectedAccount());
+        updateSelected();
     }
 
-    private void drawSkinPlaceholder(GuiGraphics graphics, int x, int y) {
-        graphics.fill(x + 8, y, x + 48, y + 40, 0xFFC69A78);
-        graphics.fill(x + 8, y, x + 48, y + 10, 0xFF4A3026);
-        graphics.fill(x + 16, y + 20, x + 22, y + 26, 0xFF303030);
-        graphics.fill(x + 34, y + 20, x + 40, y + 26, 0xFF303030);
-        graphics.fill(x + 4, y + 40, x + 52, y + 68, 0xFF3B3B46);
-        graphics.drawString(font, "skin preview", x + 8, y + 72, 0x707070);
+    @Override
+    public void onClose() {
+        minecraft.setScreen(back);
     }
 
-    private void drawDetails(GuiGraphics graphics, SavedAccount account, int x, int y) {
-        int panelWidth = 164;
-        int panelHeight = Math.max(60, listBottom() - y - 6);
-        graphics.fill(x, y, x + panelWidth, y + panelHeight, 0xC0000000);
-        graphics.renderOutline(x, y, panelWidth, panelHeight, 0xFF555555);
+    private PlayerSkin currentSkin() {
+        SavedAccount account = selectedAccount();
+        UUID uuid = NIL_UUID;
+        if (account != null) {
+            try {
+                uuid = UUID.fromString(account.uuid);
+            } catch (RuntimeException e) {
+                uuid = NIL_UUID;
+            }
+        }
+        return DefaultPlayerSkin.get(uuid);
+    }
+
+    private void drawDetails(GuiGraphics graphics, SavedAccount account) {
+        int x = Math.max(width - 172, width / 2 + 154);
+        int panelWidth = 168;
+        int panelHeight = 126;
+        graphics.fill(x, 34, x + panelWidth, 34 + panelHeight, 0xC0000000);
+        graphics.renderOutline(x, 34, panelWidth, panelHeight, 0xFF555555);
         if (account == null) {
-            graphics.drawString(font, "No account selected", x + 6, y + 8, 0x808080);
+            graphics.drawString(font, "No account selected", x + 6, 42, 0x808080);
             return;
         }
         boolean blocked = account.expired() || !account.remoteValid;
         String status = account.expired() ? "EXPIRED" : (account.remoteValid ? "VALID" : "REJECTED");
-        int line = y + 8;
-        graphics.drawString(font, "Selected account", x + 6, line, 0x808080);
-        line += 12;
+        int line = 42;
         graphics.drawString(font, account.name, x + 6, line, blocked ? 0x808080 : 0xFFFFFF);
         line += 12;
         graphics.drawString(font, account.uuid, x + 6, line, 0xAAAAAA);
         line += 14;
         graphics.drawString(font, status, x + 6, line, blocked ? 0xFF6666 : 0x55FF55);
         line += 12;
-        graphics.drawString(font, "expires " + TokenInfo.date(account.expiry), x + 6, line, 0xAAAAAA);
+        graphics.drawString(font, TokenInfo.date(account.expiry), x + 6, line, 0xAAAAAA);
         line += 12;
         graphics.drawString(font, TokenInfo.remaining(account.expiry), x + 6, line, 0xAAAAAA);
         line += 14;
@@ -160,6 +145,15 @@ public final class AccountsScreen extends Screen {
                 x + 6, line, 0xAAAAAA);
     }
 
+    private void updateSelected() {
+        SavedAccount account = selectedAccount();
+        boolean blocked = account != null && (account.expired() || !account.remoteValid);
+        loginButton.active = account != null && !blocked;
+        refreshButton.active = account != null && account.hasRefresh();
+        deleteButton.active = account != null;
+        skin.visible = account != null;
+    }
+
     private void loginSelected() {
         SavedAccount account = selectedAccount();
         if (account == null) {
@@ -167,7 +161,7 @@ public final class AccountsScreen extends Screen {
         }
         String error = SessionActions.login(account, back);
         if (!error.isEmpty()) {
-            say(error, false);
+            message = error;
             return;
         }
         account.used++;
@@ -182,7 +176,7 @@ public final class AccountsScreen extends Screen {
         }
         accounts.remove(account);
         AccountStore.save(accounts);
-        say("Removed " + account.name, true);
+        message = "Removed " + account.name;
         rebuildList();
     }
 
@@ -191,57 +185,39 @@ public final class AccountsScreen extends Screen {
         if (account == null) {
             return;
         }
-        say("Refreshing " + account.name, true);
+        message = "Refreshing " + account.name;
         SessionActions.refreshToken(account, refreshed -> {
             int index = accounts.indexOf(account);
             if (index >= 0) {
                 accounts.set(index, refreshed);
             }
             AccountStore.save(accounts);
-            say("Refreshed " + refreshed.name, true);
+            message = "Refreshed " + refreshed.name;
             rebuildList();
-        }, error -> say("Failed: " + error, false));
+        }, error -> message = error);
     }
 
     private void recheck() {
-        say("Checking tokens with Mojang...", true);
+        message = "Checking tokens with Mojang";
         SessionActions.recheckAll(accounts, result -> {
-            say(result, true);
+            message = result;
             rebuildList();
         });
     }
 
-    private void addToken() {
-        final String token = tokenField.getValue().trim();
-        final String refresh = refreshField.getValue().trim();
-        if (token.isEmpty()) {
-            say("Paste a token into the first box.", false);
-            return;
-        }
-        if (token.chars().filter(character -> character == '.').count() < 2) {
-            say("That does not look like an access token.", false);
-            return;
-        }
-        say("Looking up the account...", true);
-        SessionActions.resolve(token, account -> {
-            if (!refresh.isEmpty()) {
-                account.refresh = refresh;
-            }
-            accounts.add(account);
-            AccountStore.save(accounts);
-            tokenField.setValue("");
-            refreshField.setValue("");
-            say("Added " + account.name + (account.hasRefresh() ? " with refresh token" : ""), true);
-            searchField.setValue("");
-            rebuildList();
-        }, error -> say(error, false));
+    void addAccount(SavedAccount account) {
+        accounts.add(account);
+        AccountStore.save(accounts);
+        search.setValue("");
+        rebuildList();
+        minecraft.setScreen(this);
     }
 
     private void rebuildList() {
         if (list == null) {
             return;
         }
-        String query = searchField == null ? "" : searchField.getValue().trim().toLowerCase(Locale.ROOT);
+        String query = search == null ? "" : search.getValue().trim().toLowerCase(Locale.ROOT);
         List<AccountList.Entry> entries = new ArrayList<>();
         for (SavedAccount account : accounts) {
             boolean match = query.isEmpty() || account.name.toLowerCase(Locale.ROOT).contains(query)
@@ -259,26 +235,14 @@ public final class AccountsScreen extends Screen {
         return entry == null ? null : entry.account;
     }
 
-    private void say(String text, boolean good) {
-        message = text;
-        messageGood = good;
-    }
-
-    private int listBottom() {
-        return height - (showAdd ? 154 : 98);
-    }
-
-    private int contentLeft() {
-        return Math.max(10, width / 2 - 220);
-    }
-
-    private int contentRight() {
-        return Math.min(width - 10, width / 2 + 220);
-    }
-
     private final class AccountList extends ObjectSelectionList<AccountList.Entry> {
-        private AccountList(Minecraft client, int width, int height, int top, int bottom) {
-            super(client, width, height, top, bottom);
+        private AccountList(Minecraft client, int width, int height, int top) {
+            super(client, width, height, top, 26);
+        }
+
+        @Override
+        public int getRowWidth() {
+            return Math.min(super.getRowWidth(), width - 200);
         }
 
         private final class Entry extends ObjectSelectionList.Entry<Entry> {
@@ -286,7 +250,7 @@ public final class AccountsScreen extends Screen {
 
             private Entry(SavedAccount account) {
                 this.account = account;
-                setHeight(32);
+                setHeight(26);
             }
 
             @Override
@@ -298,9 +262,9 @@ public final class AccountsScreen extends Screen {
             public void renderContent(GuiGraphics graphics, int mouseX, int mouseY, boolean hovered, float delta) {
                 boolean blocked = account.expired() || !account.remoteValid;
                 String status = account.expired() ? "EXPIRED" : (account.remoteValid ? "VALID" : "REJECTED");
-                graphics.drawString(font, status + "  " + account.name, getX() + 6, getY() + 6,
+                graphics.drawString(font, status + "  " + account.name, getX() + 100, getY() + 4,
                         blocked ? 0x808080 : 0xFFFFFF);
-                graphics.drawString(font, TokenInfo.remaining(account.expiry), getX() + 6, getY() + 18,
+                graphics.drawString(font, TokenInfo.remaining(account.expiry), getX() + 100, getY() + 15,
                         blocked ? 0x606060 : 0xAAAAAA);
             }
         }

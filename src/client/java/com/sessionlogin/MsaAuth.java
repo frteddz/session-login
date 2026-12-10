@@ -7,14 +7,17 @@ import com.google.gson.JsonParser;
 
 import java.io.IOException;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.Base64;
 
 public final class MsaAuth {
+    private static final String LEGACY_CLIENT_ID = "00000000402b5328";
+    private static final String LEGACY_TOKEN_URL = "https://login.live.com/oauth20_token.srf";
+    private static final String LEGACY_SCOPE = "service::user.auth.xboxlive.com::MBI_SSL";
     private static final String XBL_URL = "https://user.auth.xboxlive.com/user/authenticate";
     private static final String XSTS_URL = "https://xsts.auth.xboxlive.com/xsts/authorize";
     private static final String MINECRAFT_URL = "https://api.minecraftservices.com/authentication/login_with_xbox";
@@ -26,49 +29,51 @@ public final class MsaAuth {
     private MsaAuth() {
     }
 
-    public static boolean isMicrosoftToken(String token) {
-        String[] parts = token.split("\\.", -1);
-        if (parts.length == 5) {
-            return true;
-        }
-        if (parts.length != 3) {
-            return false;
-        }
-        try {
-            JsonObject payload = JsonParser.parseString(decode(parts[1])).getAsJsonObject();
-            return !payload.has("exp");
-        } catch (RuntimeException e) {
-            return false;
-        }
+    public static boolean isRefreshToken(String token) {
+        return token.startsWith("M.C") && token.contains("MsaArtifacts");
     }
 
-    public static String exchange(String msaToken) throws MsaException, IOException, InterruptedException {
-        return exchange(msaToken, null);
+    public static boolean isEncryptedAccessToken(String token) {
+        return token.split("\\.", -1).length == 5;
     }
 
-    public static String exchange(String msaToken, String refreshToken) throws MsaException, IOException, InterruptedException {
-        // If we have a refresh token and the access token might be expired, refresh it
-        if (refreshToken != null && !refreshToken.isEmpty()) {
-            try {
-                msaToken = refreshAccessToken(refreshToken);
-            } catch (MsaException e) {
-                // Fall back to original token if refresh fails
-            }
+    public static MsaResult refresh(String refreshToken) throws MsaException, IOException, InterruptedException {
+        String body = "client_id=" + encode(LEGACY_CLIENT_ID)
+                + "&refresh_token=" + encode(refreshToken)
+                + "&grant_type=refresh_token"
+                + "&scope=" + encode(LEGACY_SCOPE);
+        HttpRequest request = HttpRequest.newBuilder(URI.create(LEGACY_TOKEN_URL))
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .header("Accept", "application/json")
+                .timeout(Duration.ofSeconds(10))
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        HttpResponse<String> response = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() != 200) {
+            throw new MsaException("Microsoft rejected that refresh token. Get a fresh one.");
         }
+        JsonObject json = JsonParser.parseString(response.body()).getAsJsonObject();
+        String accessToken = required(json, "access_token", "Microsoft did not return an access token.");
+        JsonElement rotated = json.get("refresh_token");
+        String nextRefresh = rotated != null && rotated.isJsonPrimitive()
+                ? rotated.getAsString()
+                : refreshToken;
+        return new MsaResult(accessToken, nextRefresh);
+    }
 
+    public static String exchange(String msaToken, boolean legacy) throws MsaException, IOException, InterruptedException {
         JsonObject xblProperties = new JsonObject();
         xblProperties.addProperty("AuthMethod", "RPS");
         xblProperties.addProperty("SiteName", "user.auth.xboxlive.com");
-        xblProperties.addProperty("RpsTicket", "d=" + msaToken);
+        xblProperties.addProperty("RpsTicket", legacy ? msaToken : "d=" + msaToken);
 
         JsonObject xblBody = new JsonObject();
         xblBody.add("Properties", xblProperties);
         xblBody.addProperty("RelyingParty", "http://auth.xboxlive.com");
         xblBody.addProperty("TokenType", "JWT");
 
-        JsonObject xbl = post(XBL_URL, xblBody, "Microsoft rejected that token. Get a fresh Microsoft access token.");
+        JsonObject xbl = post(XBL_URL, xblBody, "Microsoft rejected that token. Get a fresh one.");
         String xblToken = required(xbl, "Token", "Xbox Live did not return a token.");
-        String uhs = userHash(xbl);
 
         JsonObject xstsProperties = new JsonObject();
         xstsProperties.addProperty("SandboxId", "RETAIL");
@@ -83,37 +88,13 @@ public final class MsaAuth {
 
         JsonObject xsts = post(XSTS_URL, xstsBody, "Xbox Live did not issue a token for Minecraft.");
         String xstsToken = required(xsts, "Token", "Xbox Live did not issue a token for Minecraft.");
-        String xstsUhs = userHash(xsts);
+        String uhs = userHash(xsts);
 
         JsonObject loginBody = new JsonObject();
-        loginBody.addProperty("identityToken", "XBL3.0 x=" + xstsUhs + ";" + xstsToken);
+        loginBody.addProperty("identityToken", "XBL3.0 x=" + uhs + ";" + xstsToken);
 
         JsonObject login = post(MINECRAFT_URL, loginBody, "Minecraft rejected the Xbox token.");
         return required(login, "access_token", "Minecraft did not return an access token.");
-    }
-
-    public static String refreshAccessToken(String refreshToken) throws MsaException, IOException, InterruptedException {
-        String body = "grant_type=refresh_token&refresh_token=" + java.net.URLEncoder.encode(refreshToken, StandardCharsets.UTF_8) +
-                      "&client_id=00000000402b832f&client_info=1&scope=service::user.auth.xboxlive.com::MBI_SSL";
-        
-        HttpRequest request = HttpRequest.newBuilder(URI.create("https://login.live.com/oauth20_token.srf"))
-                .header("Content-Type", "application/x-www-form-urlencoded")
-                .header("Accept", "application/json")
-                .timeout(Duration.ofSeconds(10))
-                .POST(HttpRequest.BodyPublishers.ofString(body))
-                .build();
-        
-        HttpResponse<String> response = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() != 200) {
-            throw new MsaException("Microsoft failed to refresh the token: " + response.body());
-        }
-        
-        JsonObject result = JsonParser.parseString(response.body()).getAsJsonObject();
-        JsonElement token = result.get("access_token");
-        if (token == null || !token.isJsonPrimitive()) {
-            throw new MsaException("Microsoft did not return a refreshed token.");
-        }
-        return token.getAsString();
     }
 
     private static JsonObject post(String url, JsonObject body, String errorMessage)
@@ -152,10 +133,11 @@ public final class MsaAuth {
         }
     }
 
-    private static String decode(String segment) {
-        int remainder = segment.length() % 4;
-        String padded = remainder == 0 ? segment : segment + "=".repeat(4 - remainder);
-        return new String(Base64.getUrlDecoder().decode(padded), StandardCharsets.UTF_8);
+    private static String encode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
+    }
+
+    public record MsaResult(String accessToken, String refreshToken) {
     }
 
     public static final class MsaException extends Exception {

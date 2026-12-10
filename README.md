@@ -20,7 +20,7 @@ A client side Fabric mod for Minecraft 1.21.11. It saves access tokens locally a
 
 ## How it works
 
-A Microsoft token is exchanged through the official Xbox Live and Minecraft services endpoints into a Minecraft access token. The mod then asks the official Mojang profile endpoint for the name and UUID, reads the expiry from the JWT, and saves the result in `.minecraft/config/sessionlogin/accounts.json`.
+A Minecraft token is stored directly. A Microsoft access token or a Microsoft refresh token is exchanged through the official Microsoft, Xbox Live, and Minecraft services endpoints into a Minecraft access token. The mod then asks the official Mojang profile endpoint for the name and UUID, reads the expiry from the JWT, and saves the result in `.minecraft/config/sessionlogin/accounts.json`. Legacy `M.C...` refresh tokens are refreshed with the legacy Minecraft client ID and are saved with any rotated refresh token Microsoft returns. The accounts screen layout is inspired by In-Game Account Switcher, which is LGPL-3.0, but no code was copied from it.
 
 Clicking an account swaps the current session to that account and returns to the screen you came from. Recheck asks Mojang whether each saved token still works. Refresh and Refresh All exchange a stored Microsoft refresh token for a fresh access token, so you can get a new token without pasting one again.
 
