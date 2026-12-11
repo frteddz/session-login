@@ -85,10 +85,10 @@ public final class AccountsScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         super.render(graphics, mouseX, mouseY, delta);
-        graphics.drawCenteredString(font, title, width / 2, 1, 0xFFFFFF);
+        graphics.drawCenteredString(font, title, width / 2, 1, 0xFFFFFFFF);
         if (!message.isEmpty()) {
             graphics.fill(width / 2 - 150, 29, width / 2 + 150, 45, 0xD0000000);
-            graphics.drawCenteredString(font, message, width / 2, 33, 0xFF8888);
+            graphics.drawCenteredString(font, message, width / 2, 33, 0xFFFF8888);
         }
         drawDetails(graphics, selectedAccount());
         updateSelected();
@@ -119,31 +119,31 @@ public final class AccountsScreen extends Screen {
         graphics.fill(x, 34, x + panelWidth, 34 + panelHeight, 0xC0000000);
         graphics.renderOutline(x, 34, panelWidth, panelHeight, 0xFF555555);
         if (account == null) {
-            graphics.drawString(font, "No account selected", x + 6, 42, 0x808080);
+            graphics.drawString(font, "No account selected", x + 6, 42, 0xFF808080);
             return;
         }
         boolean blocked = account.expired() || !account.remoteValid;
         String status = account.expired() ? "EXPIRED" : (account.remoteValid ? "VALID" : "REJECTED");
         int line = 42;
-        graphics.drawString(font, account.name, x + 6, line, blocked ? 0x808080 : 0xFFFFFF);
+        graphics.drawString(font, account.name, x + 6, line, blocked ? 0xFF808080 : 0xFFFFFFFF);
         line += 12;
-        graphics.drawString(font, account.uuid, x + 6, line, 0xAAAAAA);
+        graphics.drawString(font, account.uuid, x + 6, line, 0xFFAAAAAA);
         line += 14;
-        graphics.drawString(font, status, x + 6, line, blocked ? 0xFF6666 : 0x55FF55);
+        graphics.drawString(font, status, x + 6, line, blocked ? 0xFFFF6666 : 0xFF55FF55);
         line += 12;
-        graphics.drawString(font, TokenInfo.date(account.expiry), x + 6, line, 0xAAAAAA);
+        graphics.drawString(font, TokenInfo.date(account.expiry), x + 6, line, 0xFFAAAAAA);
         line += 12;
-        graphics.drawString(font, TokenInfo.remaining(account.expiry), x + 6, line, 0xAAAAAA);
+        graphics.drawString(font, TokenInfo.remaining(account.expiry), x + 6, line, 0xFFAAAAAA);
         line += 14;
-        graphics.drawString(font, "token " + account.maskedToken(), x + 6, line, 0x707070);
+        graphics.drawString(font, "token " + account.maskedToken(), x + 6, line, 0xFF707070);
         line += 12;
         graphics.drawString(font, account.hasRefresh() ? "refresh " + account.maskedRefresh() : "no refresh token",
-                x + 6, line, account.hasRefresh() ? 0x55AA55 : 0x707070);
+                x + 6, line, account.hasRefresh() ? 0xFF55AA55 : 0xFF707070);
         line += 14;
-        graphics.drawString(font, "Times used: " + account.used, x + 6, line, 0xAAAAAA);
+        graphics.drawString(font, "Times used: " + account.used, x + 6, line, 0xFFAAAAAA);
         line += 12;
         graphics.drawString(font, "Last used: " + (account.lastUsed > 0 ? TokenInfo.date(account.lastUsed) : "never"),
-                x + 6, line, 0xAAAAAA);
+                x + 6, line, 0xFFAAAAAA);
     }
 
     private void updateSelected() {
@@ -264,9 +264,9 @@ public final class AccountsScreen extends Screen {
                 boolean blocked = account.expired() || !account.remoteValid;
                 String status = account.expired() ? "EXPIRED" : (account.remoteValid ? "VALID" : "REJECTED");
                 graphics.drawString(font, status + "  " + account.name, getX() + 100, getY() + 4,
-                        blocked ? 0x808080 : 0xFFFFFF);
+                        blocked ? 0xFF808080 : 0xFFFFFFFF);
                 graphics.drawString(font, TokenInfo.remaining(account.expiry), getX() + 100, getY() + 15,
-                        blocked ? 0x606060 : 0xAAAAAA);
+                        blocked ? 0xFF606060 : 0xFFAAAAAA);
             }
         }
     }

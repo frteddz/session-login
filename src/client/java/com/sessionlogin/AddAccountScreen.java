@@ -48,11 +48,11 @@ public final class AddAccountScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         super.render(graphics, mouseX, mouseY, delta);
-        graphics.drawCenteredString(font, title, width / 2, 12, 0xFFFFFF);
-        graphics.drawCenteredString(font, hint(), width / 2, height / 2 - 34, 0xAAAAAA);
+        graphics.drawCenteredString(font, title, width / 2, 12, 0xFFFFFFFF);
+        graphics.drawCenteredString(font, hint(), width / 2, height / 2 - 34, 0xFFAAAAAA);
         if (!message.isEmpty()) {
             graphics.fill(width / 2 - 170, height / 2 + 64, width / 2 + 170, height / 2 + 82, 0xD0000000);
-            graphics.drawCenteredString(font, message, width / 2, height / 2 + 68, 0xFF8888);
+            graphics.drawCenteredString(font, message, width / 2, height / 2 + 68, 0xFFFF8888);
         }
     }
 
